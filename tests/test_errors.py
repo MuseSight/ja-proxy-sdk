@@ -23,6 +23,7 @@ class TestErrorLookup(unittest.TestCase):
                     result = explain_error(code)
                     self.assertEqual((result.code, result.category), (code, category))
                     self.assertTrue(result.advice.strip())
+                    self.assertTrue(result.advice.isascii())
 
     def test_normalization(self):
         self.assertEqual(explain_error('  api_auth_deny  '), explain_error('API_AUTH_DENY'))
@@ -43,7 +44,7 @@ class TestErrorLookup(unittest.TestCase):
         status, text = self.run_cli('EXTRACT_LIMIT_EXCEEDED')
         self.assertEqual(status, 0)
         self.assertIn('[quota]', text)
-        self.assertIn('配额', text)
+        self.assertIn('Extraction quota exceeded', text)
 
     def test_never_echo_raw_input(self):
         for args, expected in [(('https://example.org?key=SECRET',), 1),

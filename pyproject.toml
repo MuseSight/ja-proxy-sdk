@@ -4,11 +4,11 @@ build-backend = "flit_core.buildapi"
 
 [project]
 name = "ja-proxy-sdk"
-version = "0.2.0"
-description = "JA Proxy (极安代理) — look up 15 JA API errors offline and validate HTTP proxy settings for Requests."
+version = "0.2.1"
+description = "Look up JA Proxy API errors offline and validate HTTP proxy settings for Python Requests."
 readme = "README_PYPI.md"
 requires-python = ">=3.10"
-authors = [{name = "JA Proxy - 极安代理"}]
+authors = [{name = "JA Proxy"}]
 keywords = ["ja-proxy", "requests", "configuration"]
 
 [project.urls]

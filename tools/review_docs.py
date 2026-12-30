@@ -10,12 +10,12 @@ from urllib.request import build_opener, HTTPRedirectHandler, Request
 
 BASE = Path(__file__).with_name('ja-baseline.json')
 PAGES = {
-    'home': ('官网产品栏目', '核对产品分类，勿将官网产品范围当成 SDK 已支持的功能。'),
-    '2788': ('国内开发接入', '检查 README 的地址类型、认证方式和环境变量映射。'),
-    '2803': ('隧道代理', '核对隧道入口与账号字段，确认示例仍适用。'),
-    '2789': ('可用性检测', '复核白名单生效顺序和故障定位步骤。'),
-    '2776': ('接口错误码', '核对错误码含义，更新排障表；不要混淆 HTTP 状态。'),
-    '2773': ('常见问题', '评估是否需为提取格式或使用限制补充示例。'),
+    'home': ('Products', 'Compare service options with the narrower SDK feature set.'),
+    '2788': ('Developer guide', 'Review endpoint types, authentication, and variable names.'),
+    '2803': ('Tunnels', 'Review tunnel endpoints and credential examples.'),
+    '2789': ('Connection checks', 'Check allowlist timing and troubleshooting steps.'),
+    '2776': ('API errors', 'Verify the error lookup table and distinguish HTTP statuses.'),
+    '2773': ('FAQ', 'Review extraction formats and usage limits.'),
 }
 
 
@@ -61,22 +61,22 @@ def main():
     args = parser.parse_args()
     prev = json.loads(BASE.read_text('utf-8')) if BASE.exists() else {}
     current = {}
-    lines = ['# 极安官网内容复核', '', '仅比较公开栏目和文档，不会修改仓库或发布软件。', '']
+    lines = ['# JA Proxy documentation review', '', 'This check compares public documentation. It does not publish releases.', '']
     for page, (name, suggestion) in PAGES.items():
         label = f'[{name}]({url(page)})'
         try:
             current[page] = fingerprint(page, fetch(page))
         except (OSError, ValueError, StopIteration) as exc:
-            lines.append(f'- **待复核** {label}：获取或解析失败（{type(exc).__name__}），不能判断是否变化。')
+            lines.append(f'- **Review needed:** {label} could not be fetched or parsed ({type(exc).__name__}).')
             continue
         if prev.get(page) != current[page]:
-            lines.append(f'- **需要对照** {label}：{suggestion}')
+            lines.append(f'- **Changed:** {label}: {suggestion}')
         else:
-            lines.append(f'- 未变化：{label}')
+            lines.append(f'- Unchanged: {label}')
     complete = len(current) == len(PAGES)
     if args.accept_reviewed and complete:
         BASE.write_text(json.dumps(current, indent=2) + '\n', encoding='utf-8')
-        lines.append('\n已更新本地比对基准。')
+        lines.append('\nUpdated the local baseline.')
     print('\n'.join(lines))
     return 0 if complete else 1
 
