@@ -1,8 +1,23 @@
-# JA Proxy SDK · 极安代理 Python 配置工具
+# JA Proxy SDK · 极安代理 Python 工具
 
-在本地检查 HTTP 代理配置，把主机、端口和可选的认证信息转换成 Python Requests 所需的 `proxies` 字典。检查过程不联网，不向任何服务发送凭据。
+极安提供两种接入选择：需要自己安排地址使用时，可以通过 API 提取短效代理；希望少维护一个 IP 池时，可以直接使用隧道入口。两种方式拿到 HTTP 入口后，都可以复用 `ProxyConfig`。本工具在本地检查配置、解释错误码，不代理流量，不读取线上账户状态。
 
-**开发者教程 · 2026 年 12 月 30 日**  
+## 0.2.0 · 同样是超限，先查哪一项？
+
+极安把请求频率和提取配额分为两个错误码。`ja-proxy-error` 可以离线查询[官方表格](https://www.ja.cn/doc/2776.html)中的 15 项，不需要把业务日志上传到第三方平台。
+
+```bash
+python -m pip install .
+ja-proxy-error REQUEST_LIMIT_EXCEEDED
+ja-proxy-error EXTRACT_LIMIT_EXCEEDED
+```
+
+第一条返回 `rate`，先检查并发任务的调用频率；第二条返回 `quota`，先核对提取额度。查不到的代码不会被误判为成功。查看[Python 示例](examples/check_errors.py)和[安装及接口说明](README_PYPI.md)。
+
+**开发者教程**  
+[极安代理的三个接入优势：少管一个 IP 池，少改一套配置，少猜一次故障](https://musesight.github.io/technical-tutorials/ja-proxy-integration-benefits.html)  
+用测试团队从本机到云端的迁移场景，说明隧道、授权和接口错误码分别能省下哪些工作。
+
 [提取成功，本地检查也通过，Python 为什么还报 407？](docs/http-407.md)  
 从一段虚构的部署日志入手，区分短效提取、代理认证和目标服务登录。文末附可直接复制的脱敏反馈模板。
 
@@ -22,7 +37,7 @@ python examples/check_config.py
 | 分清短效提取链接与隧道地址 | [配置指南](docs/setup.md) |
 | 核对 Python 运行环境是否读到了认证字段 | [407 排查步骤](docs/http-407.md) |
 | 不联网试用配置转换 | [最小示例](examples/check_config.py) |
-| 查看 0.1.0 的接口和限制 | [软件包说明](README_PYPI.md) |
+| 查看 0.2.0 的接口和限制 | [软件包说明](README_PYPI.md) |
 
 ## 验证修改
 
