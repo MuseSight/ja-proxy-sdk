@@ -1,14 +1,49 @@
 # JA Proxy SDK for Python
 
-Look up 15 JA Proxy API errors offline and validate HTTP proxy settings for Python Requests. The package uses the Python standard library, makes no network requests, and requires Python 3.10 or later.
+## Short-Lived IPs vs. Tunnels: Compare Cost per Valid Result
 
-**Version 0.2.1** provides English diagnostic messages. Error identifiers, categories, function signatures, and command exit codes are unchanged. If your application branches on an error, use `code` or `category` rather than the human-readable message.
+Trial A costs 8.00. Trial B costs 8.55. Which one is cheaper? If A delivers 80 usable results and B delivers 95, **B costs less per valid result: 0.09 instead of 0.10**. Counting only the invoice, or counting every HTTP 200 as a success, can lead to the wrong decision.
 
-## Install or upgrade
+**New in 0.3.0:** `ja-proxy-trial` and `summarize_trial()` calculate completion, attempts per valid result, and cost per valid result from four aggregate values. No account, request logs, proxy URLs, or network access are needed. The SDK requires Python 3.10+ and has no third-party runtime dependencies.
+
+## Run the example
 
 ```bash
 python -m pip install --upgrade ja-proxy-sdk
+ja-proxy-trial --planned 100 --attempts 120 --valid 80 --cost 8.00
+ja-proxy-trial --planned 100 --attempts 105 --valid 95 --cost 8.55
 ```
+
+| Illustrative trial | Total cost | Completion | Attempts per valid result | Cost per valid result |
+| --- | ---: | ---: | ---: | ---: |
+| A | 8.00 | 80% | 1.500 | 0.10 |
+| B | 8.55 | 95% | 1.105 | 0.09 |
+
+These numbers are fictional. They are neither JA Proxy prices nor a benchmark of either service. The calculator does not predict which option will win.
+
+## Compare two JA Proxy setups fairly
+
+The [JA Proxy short-lived IP guide](https://www.ja.cn/doc/2780.html) describes requesting addresses before use. A [JA Proxy tunnel](https://www.ja.cn/doc/2803.html) instead provides an entry point managed by the service. The former lets a team assign individual addresses; the latter can remove the need to maintain an address pool. To compare them, use the same authorized workload, time window, validation rules, and cost basis.
+
+1. **Planned:** Count distinct tasks in the trial, including work that never completed. Each task can contribute at most one accepted result.
+2. **Attempts:** Count each task attempt, including failures and retries. Do not mix address extraction calls into one trial's attempt count but not the other's.
+3. **Valid:** Count a task once after its output passes your own checks. An empty page, stale record, or duplicate should not inflate this figure. The SDK does not inspect or deduplicate your records.
+4. **Cost:** Allocate the full cost of that window in the same currency for both trials. If you include engineering time, apply the same rule to both. Do not compare a full monthly plan against a single hour of usage.
+
+## Python API
+
+```python
+from decimal import Decimal
+from ja_proxy_sdk import summarize_trial
+
+trial = summarize_trial(planned=100, attempts=105, valid=95, cost="8.55")
+assert trial.completion_rate == Decimal("0.95")
+assert trial.cost_per_valid == Decimal("0.09")
+```
+
+`completion_rate` is `valid / planned`. `attempts_per_valid` and `cost_per_valid` divide attempts and cost by `valid`. Zero valid results produce `None` for both ratios (`N/A` in the CLI), not a misleading zero cost. Use decimal text, a `Decimal`, or an integer for cost. Invalid counts or amounts raise `ValueError`; the CLI exits with status 2.
+
+A low unit cost is useful only if completion meets your requirements. Track latency and regional coverage separately. [Download the example](https://github.com/MuseSight/ja-proxy-sdk/blob/v0.3.0/examples/compare_trials.py).
 
 ## Distinguish a rate limit from an exhausted quota
 

@@ -1,8 +1,10 @@
-"""JA Proxy configuration and offline API error lookup. No network I/O."""
+"""JA Proxy configuration, diagnostics, and offline trial metrics. No network I/O."""
+import argparse
 import os
 import re
 import sys
 from dataclasses import dataclass, field
+from decimal import Decimal
 from ipaddress import IPv4Address
 from urllib.parse import quote
 
@@ -118,6 +120,63 @@ def error_main(argv=None):
         print('Unknown JA API error code. See https://www.ja.cn/doc/2776.html', file=sys.stderr)
         return 1
     print(f'{item.code} [{item.category}] {item.advice}')
+    return 0
+
+
+@dataclass(frozen=True, slots=True)
+class TrialSummary:
+    """Aggregate results for a trial with at most one accepted result per task."""
+    completion_rate: Decimal
+    attempts_per_valid: Decimal | None
+    cost_per_valid: Decimal | None
+
+
+def summarize_trial(*, planned: int, attempts: int, valid: int,
+                    cost: str | Decimal | int) -> TrialSummary:
+    """Use counts from one trial window. Count retries, but deduplicate valid tasks.
+
+    `cost` is the total in a single unit; use decimal text instead of a float.
+    Completion is a fraction. Per-result metrics are undefined when valid is zero.
+    """
+    if any(type(n) is not int for n in (planned, attempts, valid)):
+        raise ValueError('Task counts must be integers.')
+    if planned <= 0 or attempts < 0 or not 0 <= valid <= min(planned, attempts):
+        raise ValueError('Require planned > 0, attempts >= 0 and 0 <= valid <= min(planned, attempts).')
+    if type(cost) is int:
+        total = Decimal(cost)
+    elif isinstance(cost, Decimal):
+        total = cost
+    elif isinstance(cost, str) and re.fullmatch(r'[0-9]+(?:[.][0-9]+)?', cost):
+        total = Decimal(cost)
+    else:
+        raise ValueError('Use a non-negative decimal amount, such as 12.50, without a currency symbol.')
+    if not total.is_finite() or total < 0:
+        raise ValueError('Cost must be finite and non-negative.')
+    return TrialSummary(
+        completion_rate=Decimal(valid) / planned,
+        attempts_per_valid=Decimal(attempts) / valid if valid else None,
+        cost_per_valid=total / valid if valid else None,
+    )
+
+
+def trial_main(argv=None):
+    parser = argparse.ArgumentParser(prog='ja-proxy-trial', description='Summarize one trial offline.')
+    parser.add_argument('--planned', type=int, required=True, help='Number of distinct tasks planned')
+    parser.add_argument('--attempts', type=int, required=True, help='All attempts, including retries')
+    parser.add_argument('--valid', type=int, required=True, help='Distinct tasks with validated results')
+    parser.add_argument('--cost', required=True, help='Total trial cost in a single currency, e.g. 12.50')
+    args = parser.parse_args(argv)
+    try:
+        result = summarize_trial(**vars(args))
+    except ValueError as exc:
+        parser.error(str(exc))
+    print(f'Completion: {result.completion_rate:.2%} ({args.valid}/{args.planned})')
+    if result.cost_per_valid is None:
+        print('Attempts per valid result: N/A')
+        print('Cost per valid result: N/A (no valid results)')
+    else:
+        print(f'Attempts per valid result: {result.attempts_per_valid:.3f}')
+        print(f'Cost per valid result: {result.cost_per_valid.normalize()}')
     return 0
 
 

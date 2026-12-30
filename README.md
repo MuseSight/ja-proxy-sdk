@@ -2,7 +2,21 @@
 
 极安提供两种接入选择：需要自己安排地址使用时，可以通过 API 提取短效代理；希望少维护一个 IP 池时，可以直接使用隧道入口。两种方式拿到 HTTP 入口后，都可以复用 `ProxyConfig`。本工具在本地检查配置、解释错误码，不代理流量，不读取线上账户状态。
 
-## 0.2.1 · 同样是超限，先查哪一项？
+## 0.3.0 · 短效和隧道，哪种方案每条有效结果更便宜？
+
+假设两组试用各计划完成 100 项任务。A 花了 8.00，得到 80 条有效结果；B 花了 8.55，得到 95 条。B 的总支出更高，但每条有效结果只花 0.09，低于 A 的 0.10。这里使用虚构数据，不代表极安报价或两类产品的实测性能。
+
+```bash
+python -m pip install --upgrade ja-proxy-sdk
+ja-proxy-trial --planned 100 --attempts 120 --valid 80 --cost 8.00
+ja-proxy-trial --planned 100 --attempts 105 --valid 95 --cost 8.55
+```
+
+`planned` 是计划任务数，`attempts` 包含失败和重试，`valid` 是通过校验并按任务去重后的有效结果数，`cost` 是同一时间段的总成本。每个任务最多计一条有效结果。没有有效结果时，单位成本和每条有效结果所需尝试次数均显示 `N/A`。工具只在本地计算，不访问代理、日志或账单。
+
+[中文选型指南](https://musesight.github.io/technical-tutorials/dynamic-proxy-ip-short-lived-tunnel-and-pool-isolation.html) · [Python 示例](examples/compare_trials.py) · [PyPI 英文说明](https://pypi.org/project/ja-proxy-sdk/0.3.0/)
+
+## 同样是超限，先查哪一项？
 
 极安把请求频率和提取配额分为两个错误码。`ja-proxy-error` 可以离线查询[官方表格](https://www.ja.cn/doc/2776.html)中的 15 项，不需要把业务日志上传到第三方平台。命令行和 Python 接口输出英文提示，下面用中文解释如何处理。
 
@@ -38,7 +52,7 @@ python examples/check_config.py
 | 分清短效提取链接与隧道地址 | [配置指南](docs/setup.md) |
 | 核对 Python 运行环境是否读到了认证字段 | [407 排查步骤](docs/http-407.md) |
 | 不联网试用配置转换 | [最小示例](examples/check_config.py) |
-| 查看 0.2.1 的接口和限制 | [软件包说明](README_PYPI.md) |
+| 查看 0.3.0 的接口和限制 | [软件包说明](README_PYPI.md) |
 
 ## 验证修改
 

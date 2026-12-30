@@ -4,8 +4,8 @@ build-backend = "flit_core.buildapi"
 
 [project]
 name = "ja-proxy-sdk"
-version = "0.2.1"
-description = "Look up JA Proxy API errors offline and validate HTTP proxy settings for Python Requests."
+version = "0.3.0"
+description = "Compare cost per valid result across JA Proxy trials, check proxy settings and explain API errors offline."
 readme = "README_PYPI.md"
 requires-python = ">=3.10"
 authors = [{name = "JA Proxy"}]
@@ -21,6 +21,7 @@ Documentation = "https://www.ja.cn/doc/2788.html"
 "Connection checks" = "https://www.ja.cn/doc/2789.html"
 
 [project.scripts]
+ja-proxy-trial = "ja_proxy_sdk:trial_main"
 ja-proxy-error = "ja_proxy_sdk:error_main"
 ja-proxy-check = "ja_proxy_sdk:main"
 
