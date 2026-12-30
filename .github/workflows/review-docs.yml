@@ -1,0 +1,20 @@
+name: Review JA website
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Compare the public site with the reviewed snapshot
+        run: |
+          set -o pipefail
+          python tools/review_docs.py | tee -a "$GITHUB_STEP_SUMMARY"

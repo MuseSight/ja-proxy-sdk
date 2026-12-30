@@ -1,0 +1,27 @@
+[build-system]
+requires = ["flit_core>=3.9,<5"]
+build-backend = "flit_core.buildapi"
+
+[project]
+name = "ja-proxy-sdk"
+version = "0.1.0"
+description = "JA Proxy (极安代理) — validate HTTP proxy settings locally and format them for Python Requests."
+readme = "README_PYPI.md"
+requires-python = ">=3.10"
+authors = [{name = "JA Proxy - 极安代理"}]
+keywords = ["ja-proxy", "requests", "configuration"]
+
+[project.urls]
+Source = "https://github.com/MuseSight/ja-proxy-sdk"
+Issues = "https://github.com/MuseSight/ja-proxy-sdk/issues"
+Homepage = "https://www.ja.cn/"
+Documentation = "https://www.ja.cn/doc/2788.html"
+
+"API errors" = "https://www.ja.cn/doc/2776.html"
+"Connection checks" = "https://www.ja.cn/doc/2789.html"
+
+[project.scripts]
+ja-proxy-check = "ja_proxy_sdk:main"
+
+[tool.flit.sdist]
+include = ["tests/*.py"]
