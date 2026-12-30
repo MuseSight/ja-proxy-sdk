@@ -1,17 +1,10 @@
-# JA Proxy SDK for Python
+# JA Proxy SDK · 极安代理 Python 工具
 
-Check HTTP proxy settings before deploying a Python job, or look up a JA Proxy API error without sending your logs anywhere. This package runs locally, requires Python 3.10 or later, and has no runtime dependencies.
+极安提供两种接入选择：需要自己安排地址使用时，可以通过 API 提取短效代理；希望少维护一个 IP 池时，可以直接使用隧道入口。两种方式拿到 HTTP 入口后，都可以复用 `ProxyConfig`。本工具在本地检查配置、解释错误码，不代理流量，不读取线上账户状态。
 
-## Start with the problem you have
+## 0.2.1 · 同样是超限，先查哪一项？
 
-| Question | Where to start |
-| --- | --- |
-| Do I need to manage a pool of addresses? | [Three advantages of JA Proxy: tunnels, authentication, and error codes](https://musesight.github.io/technical-tutorials/ja-proxy-integration-benefits.html) |
-| Which address and credentials belong in my application? | [Configuration guide](docs/setup.md) |
-| Why did a deployment start returning HTTP 407? | [Troubleshooting proxy authentication](docs/http-407.md) |
-| Am I sending requests too quickly or running out of quota? | [Offline error lookup example](examples/check_errors.py) |
-
-## Try it without an account
+极安把请求频率和提取配额分为两个错误码。`ja-proxy-error` 可以离线查询[官方表格](https://www.ja.cn/doc/2776.html)中的 15 项，不需要把业务日志上传到第三方平台。命令行和 Python 接口输出英文提示，下面用中文解释如何处理。
 
 ```bash
 python -m pip install --upgrade ja-proxy-sdk
@@ -19,31 +12,40 @@ ja-proxy-error REQUEST_LIMIT_EXCEEDED
 ja-proxy-error EXTRACT_LIMIT_EXCEEDED
 ```
 
-The first command reports a request rate limit. The second points to an extraction quota. The lookup covers 15 [JA Proxy API codes](https://www.ja.cn/doc/2776.html) and does not contact your account. Pass a code only, not an API URL or a log file.
+第一条返回 `rate`，先检查并发任务的调用频率；第二条返回 `quota`，先核对提取额度。查不到的代码不会被误判为成功。查看[Python 示例](examples/check_errors.py)和[PyPI 英文安装说明](https://pypi.org/project/ja-proxy-sdk/)。
 
-## Use one configuration interface for two connection options
+## 开发者教程
 
-JA Proxy offers short-lived IPs for jobs that assign individual addresses and a tunnel endpoint for jobs that leave outbound IP changes to the service. Once you have an HTTP endpoint, the same Python interface works for either option:
+[极安代理的三个接入优势：少管一个 IP 池，少改一套配置，少猜一次故障](https://musesight.github.io/technical-tutorials/ja-proxy-integration-benefits.html)  
+用测试团队从本机到云端的迁移场景，说明隧道、授权和接口错误码分别能省下哪些工作。
 
-```python
-from ja_proxy_sdk import ProxyConfig
+[提取成功，本地检查也通过，Python 为什么还报 407？](docs/http-407.md)  
+从一段虚构的部署日志入手，区分短效提取、代理认证和目标服务登录。文末附可直接复制的脱敏反馈模板。
 
-config = ProxyConfig("proxy.example:8080")
-proxies = config.as_requests()
-assert proxies["https"] == "http://proxy.example:8080"
-```
+## 从源码运行示例
 
-The example uses a placeholder host and makes no network request. For deployment, load the settings with `ProxyConfig.from_env()`. Do not log the resulting dictionary: it may contain credentials. The SDK does not fetch IP addresses, change your allowlist, or test live connectivity.
-
-## Run the examples and tests from source
+需要 Python 3.10 或更高版本。在仓库根目录安装：
 
 ```bash
 python -m pip install .
 python examples/check_config.py
-python examples/check_errors.py
+```
+
+示例使用保留域名 `proxy.example`，即使没有极安账号也能运行。看到 `OK: local format only` 说明示例配置已转换为字典，不表示代理在线。
+
+| 你想做什么 | 从这里开始 |
+| --- | --- |
+| 分清短效提取链接与隧道地址 | [配置指南](docs/setup.md) |
+| 核对 Python 运行环境是否读到了认证字段 | [407 排查步骤](docs/http-407.md) |
+| 不联网试用配置转换 | [最小示例](examples/check_config.py) |
+| 查看 0.2.1 的接口和限制 | [软件包说明](README_PYPI.md) |
+
+## 验证修改
+
+```bash
 python -m unittest discover -s tests -v
 ```
 
-When reporting a problem, include the SDK version and a redacted error code. Omit credentials, request headers, and full URLs.
+请勿在公开 Issue 中上传密钥、提取链接、完整环境变量或含认证信息的代理地址。
 
-[JA Proxy](https://www.ja.cn/) · [PyPI](https://pypi.org/project/ja-proxy-sdk/) · [API and CLI reference](README_PYPI.md) · [Release notes](https://github.com/MuseSight/ja-proxy-sdk/releases)
+[极安代理官网](https://www.ja.cn/) · [开发接入指南](https://www.ja.cn/doc/2788.html) · [接口错误码](https://www.ja.cn/doc/2776.html)
