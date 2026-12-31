@@ -180,6 +180,43 @@ def trial_main(argv=None):
     return 0
 
 
+@dataclass(frozen=True, slots=True)
+class TimeWindow:
+    """Local estimate, not a live availability check."""
+    remaining_s: int
+    margin_s: int
+
+    @property
+    def fits(self) -> bool:
+        return self.margin_s > 0
+
+
+def check_window(*, lifetime_s: int, elapsed_s: int, task_s: int, reserve_s: int = 0) -> TimeWindow:
+    """Budget whole seconds from extraction; require a strictly positive margin."""
+    if any(type(x) is not int for x in (lifetime_s, elapsed_s, task_s, reserve_s)):
+        raise ValueError('Time inputs must be whole seconds.')
+    if lifetime_s <= 0 or task_s <= 0 or elapsed_s < 0 or reserve_s < 0:
+        raise ValueError('Lifetime and task duration must be positive; elapsed and reserve cannot be negative.')
+    remaining = max(0, lifetime_s - elapsed_s)
+    return TimeWindow(remaining, remaining - task_s - reserve_s)
+
+
+def window_main(argv=None):
+    parser = argparse.ArgumentParser(prog='ja-proxy-window', description='Budget a task before IP expiry, offline.')
+    parser.add_argument('--lifetime-s', type=int, required=True, help='Lifetime in seconds from extraction')
+    parser.add_argument('--elapsed-s', type=int, required=True, help='Seconds since extraction, including queue time')
+    parser.add_argument('--task-s', type=int, required=True, help='Expected task duration in seconds')
+    parser.add_argument('--reserve-s', type=int, default=0, help='Additional time to reserve in seconds')
+    try:
+        window = check_window(**vars(parser.parse_args(argv)))
+    except ValueError as exc:
+        parser.error(str(exc))
+    print(f'Remaining: {window.remaining_s}s')
+    print(f'Margin: {window.margin_s}s')
+    print('Fits: yes' if window.fits else 'Fits: no')
+    return 0 if window.fits else 1
+
+
 def main():
     try:
         config = ProxyConfig.from_env()

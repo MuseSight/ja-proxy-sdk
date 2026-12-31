@@ -1,10 +1,46 @@
 # JA Proxy SDK for Python
 
+## Short-Lived IPs: Will the Next Task Finish Before Expiry?
+
+A five-minute proxy IP can have only 80 seconds left when a worker starts. If the job needs 55 seconds and you reserve 30 more for variability, the address is still within its nominal lifetime but the job is five seconds short of its budget.
+
+**New in 0.4.0:** `check_window()` and `ja-proxy-window` estimate the time left after queueing. They work offline, require no account, and never fetch or change an IP. Python 3.10+; no runtime dependencies.
+
+### Measure from extraction, not from the first request
+
+The [JA Proxy short-lived IP guide](https://www.ja.cn/doc/2784.html) lists five standard lifetimes: 1, 3, 5, 10, and 15 minutes. The clock starts at extraction. Include any time spent waiting for the worker to start. Use the actual expiry supplied by your service when available. This estimate is not a guarantee of connectivity and does not model a tunnel endpoint.
+
+```bash
+python -m pip install --upgrade ja-proxy-sdk
+ja-proxy-window --lifetime-s 300 --elapsed-s 220 --task-s 55 --reserve-s 30
+```
+
+```text
+Remaining: 80s
+Margin: -5s
+Fits: no
+```
+
+The command intentionally returns status `1` here. With 20 seconds elapsed instead, the same job has a positive margin of 195 seconds. Try both values before deciding whether you need a longer lifetime or simply a shorter wait in the queue.
+
+```python
+from ja_proxy_sdk import check_window
+
+late = check_window(lifetime_s=300, elapsed_s=220, task_s=55, reserve_s=30)
+early = check_window(lifetime_s=300, elapsed_s=20, task_s=55, reserve_s=30)
+assert (late.remaining_s, late.margin_s, late.fits) == (80, -5, False)
+assert early.margin_s == 195 and early.fits
+```
+
+Use integer seconds. Lifetime and task duration must be positive. Elapsed time and the optional reserve must be nonnegative. Remaining time is floored at zero. Subtract the task duration and reserve from that remainder to get the margin. A zero margin is treated as too close to expiry. CLI exit codes: `0` for a positive margin, `1` for no margin, `2` for invalid input. The Python function raises `ValueError` for invalid arguments.
+
+All timings here are illustrative, not service benchmarks.
+
 ## Short-Lived IPs vs. Tunnels: Compare Cost per Valid Result
 
 Trial A costs 8.00. Trial B costs 8.55. Which one is cheaper? If A delivers 80 usable results and B delivers 95, **B costs less per valid result: 0.09 instead of 0.10**. Counting only the invoice, or counting every HTTP 200 as a success, can lead to the wrong decision.
 
-**New in 0.3.0:** `ja-proxy-trial` and `summarize_trial()` calculate completion, attempts per valid result, and cost per valid result from four aggregate values. No account, request logs, proxy URLs, or network access are needed. The SDK requires Python 3.10+ and has no third-party runtime dependencies.
+**Trial cost comparison:** `ja-proxy-trial` and `summarize_trial()` calculate completion, attempts per valid result, and cost per valid result from four aggregate values. No account, request logs, proxy URLs, or network access are needed. The SDK requires Python 3.10+ and has no third-party runtime dependencies.
 
 ## Run the example
 
