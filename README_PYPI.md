@@ -1,40 +1,49 @@
 # JA Proxy SDK for Python
 
-## Short-Lived IPs: Will the Next Task Finish Before Expiry?
+## When a Lower P95 Hides More Timeouts: Audit Latency Offline
 
-A five-minute proxy IP can have only 80 seconds left when a worker starts. If the job needs 55 seconds and you reserve 30 more for variability, the address is still within its nominal lifetime but the job is five seconds short of its budget.
+A dashboard reports a P95 drop from 900 ms to 400 ms. Did service improve? Not if ten more checks timed out and those timeouts disappeared from the latency chart. A percentile describes the samples you kept. It says nothing about how many went missing.
 
-**New in 0.4.0:** `check_window()` and `ja-proxy-window` estimate the time left after queueing. They work offline, require no account, and never fetch or change an IP. Python 3.10+; no runtime dependencies.
+**New in 0.5.0:** `summarize_latency()` and `ja-proxy-latency` report P50, P95 and P99 for validated responses alongside timeout and on-time rates for all attempts. These are local calculations. No proxy connection, credentials, log files or third-party runtime dependencies are required. Python 3.10+.
 
-### Measure from extraction, not from the first request
-
-The [JA Proxy short-lived IP guide](https://www.ja.cn/doc/2784.html) lists five standard lifetimes: 1, 3, 5, 10, and 15 minutes. The clock starts at extraction. Include any time spent waiting for the worker to start. Use the actual expiry supplied by your service when available. This estimate is not a guarantee of connectivity and does not model a tunnel endpoint.
+### Reproduce the discrepancy
 
 ```bash
 python -m pip install --upgrade ja-proxy-sdk
-ja-proxy-window --lifetime-s 300 --elapsed-s 220 --task-s 55 --reserve-s 30
 ```
-
-```text
-Remaining: 80s
-Margin: -5s
-Fits: no
-```
-
-The command intentionally returns status `1` here. With 20 seconds elapsed instead, the same job has a positive margin of 195 seconds. Try both values before deciding whether you need a longer lifetime or simply a shorter wait in the queue.
 
 ```python
-from ja_proxy_sdk import check_window
+from ja_proxy_sdk import summarize_latency
 
-late = check_window(lifetime_s=300, elapsed_s=220, task_s=55, reserve_s=30)
-early = check_window(lifetime_s=300, elapsed_s=20, task_s=55, reserve_s=30)
-assert (late.remaining_s, late.margin_s, late.fits) == (80, -5, False)
-assert early.margin_s == 195 and early.fits
+for times, failures in [([400] * 90 + [900] * 8, 2), ([400] * 88, 12)]:
+    report = summarize_latency(times, timeouts=failures, other_failures=0, deadline_ms=1000)
+    print(report.p95_ms, f"{report.timeout_rate:.0%}", f"{report.on_time_rate:.0%}")
 ```
 
-Use integer seconds. Lifetime and task duration must be positive. Elapsed time and the optional reserve must be nonnegative. Remaining time is floored at zero. Subtract the task duration and reserve from that remainder to get the margin. A zero margin is treated as too close to expiry. CLI exit codes: `0` for a positive margin, `1` for no margin, `2` for invalid input. The Python function raises `ValueError` for invalid arguments.
+| Synthetic run | Valid responses | P95 of valid responses | Timeouts | Valid within 1 second |
+| --- | ---: | ---: | ---: | ---: |
+| A | 98 of 100 | 900 ms | 2% | 98% |
+| B | 88 of 100 | 400 ms | 12% | 88% |
 
-All timings here are illustrative, not service benchmarks.
+Only A meets a requirement of 95% valid responses within one second. The rows are examples, not measurements of JA Proxy or another provider. They do not establish why any request failed.
+
+### Check a small sample from the command line
+
+```bash
+ja-proxy-latency --valid-ms 100 200 900 --timeouts 1 --other-failures 1 --deadline-ms 200
+```
+
+Of five attempts, two finished with valid content at or before 200 ms. The on-time rate is 40%, the timeout rate is 20%, and the P95 of the three valid responses is 900 ms.
+
+- **One outcome per attempt:** Supply whole nonnegative milliseconds only for responses that pass your content checks. Count timeouts separately. Other failures include invalid content and non-timeout connection errors. Count each retry as a new attempt.
+- **Nearest rank:** For percentile `p`, sort the valid samples and take the one-based rank `ceil(p × n / 100)`. No valid responses means `None` (`N/A` in the CLI), not zero latency. Interpret tail percentiles cautiously when the sample is small.
+- **Denominators:** The timeout and on-time rates are decimal fractions of all attempts. The deadline is a positive whole number of milliseconds and includes equality. No attempts is invalid. The CLI returns 0 for a report and 2 for invalid arguments; the Python API raises `ValueError` for invalid input.
+
+For a fair comparison, use the same authorized endpoint, workload, timeout and validation rules for both runs. Record address acquisition separately if comparing a JA Proxy short-lived IP with a tunnel. See the [JA Proxy benchmark guide](https://www.ja.cn/doc/5374.html).
+
+## Check the time left on a short-lived IP
+
+`check_window(lifetime_s=300, elapsed_s=220, task_s=55, reserve_s=30)` leaves a margin of −5 seconds. The SDK treats a zero or negative margin as insufficient. [Read the full time-budget guide for 0.4.0](https://pypi.org/project/ja-proxy-sdk/0.4.0/).
 
 ## Short-Lived IPs vs. Tunnels: Compare Cost per Valid Result
 

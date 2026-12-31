@@ -2,6 +2,18 @@
 
 极安提供两种接入选择：需要自己安排地址使用时，可以通过 API 提取短效代理；希望少维护一个 IP 池时，可以直接使用隧道入口。两种方式拿到 HTTP 入口后，都可以复用 `ProxyConfig`。本工具在本地检查配置、解释错误码，不代理流量，不读取线上账户状态。
 
+## 0.5.0 · P95 更低，为什么达标的请求反而更少？
+
+`ja-proxy-latency` 计算有效响应的 P50、P95 和 P99，并用全部尝试次数计算超时率及限时有效率。示例有 3 个有效响应、1 次超时和 1 次其他失败。在 200 毫秒内拿到有效结果的有 2 次，占全部尝试的 40%。不需要上传日志。
+
+```bash
+ja-proxy-latency --valid-ms 100 200 900 --timeouts 1 --other-failures 1 --deadline-ms 200
+```
+
+同一次尝试只能归入一类。没有有效响应时百分位显示 `N/A`，不会误报成零延迟。
+
+[P95 降了，超时却多了？用极安代理做一次可复核的延迟对照](https://musesight.github.io/technical-tutorials/ja-proxy-p95-timeouts.html) · [英文版本说明](https://pypi.org/project/ja-proxy-sdk/0.5.0/)
+
 ## 0.4.0 · 提取后排了 220 秒，剩下的时间够用吗？
 
 极安短效 IP 的有效期从提取时算起。示例中，5 分钟有效期还剩 80 秒，任务预计需要 55 秒，另留 30 秒余量，差额是 −5 秒。工具只做本地估算，不会提取或更换地址。
@@ -64,7 +76,7 @@ python examples/check_config.py
 | 分清短效提取链接与隧道地址 | [配置指南](docs/setup.md) |
 | 核对 Python 运行环境是否读到了认证字段 | [407 排查步骤](docs/http-407.md) |
 | 不联网试用配置转换 | [最小示例](examples/check_config.py) |
-| 查看 0.4.0 的接口和限制 | [软件包说明](README_PYPI.md) |
+| 查看 0.5.0 的接口和限制 | [软件包说明](README_PYPI.md) |
 
 ## 验证修改
 

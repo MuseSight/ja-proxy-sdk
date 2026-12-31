@@ -4,8 +4,8 @@ build-backend = "flit_core.buildapi"
 
 [project]
 name = "ja-proxy-sdk"
-version = "0.4.0"
-description = "Estimate time left on a short-lived JA Proxy IP, compare trial costs and check HTTP proxy settings offline."
+version = "0.5.0"
+description = "Audit proxy latency, timeouts and deadline success offline with JA Proxy SDK for Python."
 readme = "README_PYPI.md"
 requires-python = ">=3.10"
 authors = [{name = "JA Proxy"}]
@@ -21,6 +21,7 @@ Documentation = "https://www.ja.cn/doc/2788.html"
 "Connection checks" = "https://www.ja.cn/doc/2789.html"
 
 [project.scripts]
+ja-proxy-latency = "ja_proxy_sdk:latency_main"
 ja-proxy-window = "ja_proxy_sdk:window_main"
 ja-proxy-trial = "ja_proxy_sdk:trial_main"
 ja-proxy-error = "ja_proxy_sdk:error_main"

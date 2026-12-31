@@ -217,6 +217,63 @@ def window_main(argv=None):
     return 0 if window.fits else 1
 
 
+@dataclass(frozen=True, slots=True)
+class LatencyReport:
+    """Nearest-rank latencies for valid samples; rates use all attempts."""
+    attempts: int
+    valid: int
+    on_time: int
+    timeout_rate: Decimal
+    on_time_rate: Decimal
+    p50_ms: int | None
+    p95_ms: int | None
+    p99_ms: int | None
+
+
+def summarize_latency(valid_ms, *, timeouts: int, other_failures: int, deadline_ms: int) -> LatencyReport:
+    """Count each attempt once, including retries. Use whole milliseconds."""
+    if any(type(n) is not int or n < 0 for n in (timeouts, other_failures, deadline_ms)) or not deadline_ms:
+        raise ValueError('Use nonnegative integer counts and a positive integer deadline.')
+    if isinstance(valid_ms, (str, bytes, bytearray, dict)):
+        raise ValueError('Provide a sequence of valid response durations.')
+    try:
+        values = list(valid_ms)
+    except TypeError:
+        raise ValueError('Provide an iterable of durations.') from None
+    if any(type(x) is not int or x < 0 for x in values):
+        raise ValueError('Valid response durations must be nonnegative integer milliseconds.')
+    values.sort()
+    count = len(values)
+    attempts = count + timeouts + other_failures
+    if not attempts:
+        raise ValueError('At least one attempt is required.')
+    on_time = sum(ms <= deadline_ms for ms in values)
+
+    def rank(percent):
+        return values[(percent * count - 1) // 100] if count else None
+
+    return LatencyReport(attempts, count, on_time, Decimal(timeouts) / attempts,
+                         Decimal(on_time) / attempts, rank(50), rank(95), rank(99))
+
+
+def latency_main(argv=None):
+    parser = argparse.ArgumentParser(prog='ja-proxy-latency', description='Audit latency from offline samples.')
+    parser.add_argument('--valid-ms', type=int, nargs='*', default=[], help='One integer per validated response')
+    parser.add_argument('--timeouts', type=int, required=True)
+    parser.add_argument('--other-failures', type=int, required=True)
+    parser.add_argument('--deadline-ms', type=int, required=True)
+    try:
+        result = summarize_latency(**vars(parser.parse_args(argv)))
+    except ValueError as exc:
+        parser.error(str(exc))
+    print(f'Valid: {result.valid}/{result.attempts}')
+    print(f'Timeouts: {result.timeout_rate:.2%}')
+    print(f'Valid by deadline: {result.on_time_rate:.2%} ({result.on_time}/{result.attempts})')
+    for label, ms in [('P50', result.p50_ms), ('P95', result.p95_ms), ('P99', result.p99_ms)]:
+        print(f'{label}: {ms} ms' if ms is not None else f'{label}: N/A')
+    return 0
+
+
 def main():
     try:
         config = ProxyConfig.from_env()
